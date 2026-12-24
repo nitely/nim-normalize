@@ -261,6 +261,8 @@ proc canonicalComposition(cps: var SomeBuffer) =
     # testing whether a character is blocked requires
     # looking only at the immediately preceding char
     if lastCCC >= ccc and lastCCC > 0:
+      if ccc == 0:
+        lastStarterIdx = pos
       lastCCC = ccc
       cps[pos] = cp
       inc pos
