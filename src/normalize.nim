@@ -540,13 +540,6 @@ proc toNFUnbuffered(
   for i, cp in cpsB:
     result[i] = Rune(cp)
 
-proc isSupplementary(r: Rune): bool {.inline.} =
-  ## Check a given code point is within a private area
-  # Private areas
-  result = (
-    (0x100000 <= r and r <= 0x10FFFD) or
-    (0xF0000 <= r and r <= 0xFFFFF))
-
 iterator runes(s: seq[Rune]): Rune {.inline.} =
   # no-op
   for r in s:
@@ -558,15 +551,8 @@ proc isNF(cps: (seq[Rune] | string), nfType: NfType): QcStatus =
   ## is perfectly normalized.
   ## Result ain't always Yes or No
   result = qcsYes
-  var
-    lastCanonicalClass = 0
-    skipOne = false
+  var lastCanonicalClass = 0
   for r in runes(cps):
-    if skipOne:
-      skipOne = false
-      continue
-    if isSupplementary(r):
-      skipOne = true
     let
       props = properties(r)
       canonicalClass = combining(props)

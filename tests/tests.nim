@@ -268,6 +268,24 @@ test "Test is NFD":
   check isNFD(toNFD(@[Rune(0x1E0A)]))
   check isNFD("abc")
 
+test "Test isNF checks the char after a private use plane char":
+  # planes 15 and 16
+  for pua in ["\u{F0000}", "\u{FFFFD}", "\u{100000}", "\u{10FFFD}"]:
+    check isNFD(pua & "a")
+    check isNFC(pua & "a")
+    check isNFKD(pua & "a")
+    check isNFKC(pua & "a")
+    # U+0344 is not allowed in any form
+    check(not isNFD(pua & "\u0344"))
+    check(not isNFC(pua & "\u0344"))
+    check(not isNFKD(pua & "\u0344"))
+    check(not isNFKC(pua & "\u0344"))
+    # Non-canonical order right after it
+    check(not isNFD(pua & "\u0301\u0323"))
+    check(not isNFC(pua & "\u0301\u0323"))
+    check(not isNFKD(pua & "\u0301\u0323"))
+    check(not isNFKC(pua & "\u0301\u0323"))
+
 test "Test idempotency":
   for record in testData:
     check toNFD(record.source) == toNFD(toNFD(record.source))
