@@ -15,8 +15,10 @@
 ## the canonical composition. NFKD will apply a
 ## compatibility decomposition. NFKC will apply a
 ## compatibility decomposition, then the canonical composition.
+##
+## This library API assumes well-formed UTF-8 input.
 
-import unicode except fastRuneAt
+import std/unicode except fastRuneAt
 
 import unicodedb/compositions
 import unicodedb/decompositions
@@ -88,6 +90,10 @@ template fastRuneAt(s: openArray[char], i: int, result: untyped, doInc = true) =
 # A Rune is a distinct int32. Well, not anymore...
 converter toInt32(x: Rune): int32 = x.int32
 converter toRune(x: int32): Rune = x.Rune
+
+proc checkUtf8(s: string) =
+  when not defined(release):
+    assert validateUtf8(s) == -1
 
 type
   Buffer = object
@@ -365,6 +371,7 @@ iterator runesN(s: string): (bool, Rune) {.inline.} =
 
 iterator toNF(s: string, nfType: static[NfType]): Rune {.inline.} =
   ## Buffered unicode normalization
+  checkUtf8(s)
   var
     buff, cccs, dcps: Buffer
     lastCCC = 0
@@ -485,6 +492,7 @@ proc isNF(cps: string, nfType: NfType): QcStatus =
   ## result, even if the string
   ## is perfectly normalized.
   ## Result ain't always Yes or No
+  checkUtf8(cps)
   result = qcsYes
   var lastCanonicalClass = 0
   for r in runes(cps):
