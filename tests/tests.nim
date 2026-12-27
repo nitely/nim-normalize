@@ -149,6 +149,17 @@ test "Test some NFD for string":
     @[Rune(0x1E0A), Rune(0x0323)].`$`))
   check "" == toNFD("")
 
+test "Test NFC with a blocked starter":
+  # U+0334 does not combine with "a", so nothing after the next starter can
+  for s in ["a\u0334\u1161\u0300", "a\u0334\u1161\u0301\u0323"]:
+    check toNFC(s) == toNFD(s)
+    check toNFKC(s) == toNFKD(s)
+  # The blocked starter itself can combine
+  for s in [
+      toNFC("a\u0334\u{16D67}\u{16D67}"),
+      toNFKC("a\u0334\u{16D67}\u{16D67}")]:
+    check s == "a\u0334\u{16D68}"
+
 test "Test NFKD":
   ##    NFKD
   ##      c5 == toNFKD(c1) == toNFKD(c2) == toNFKD(c3) == toNFKD(c4) == toNFKD(c5)
