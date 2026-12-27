@@ -4,11 +4,17 @@ import ../src/normalize
 
 type
   testRecord = tuple
-    source: seq[Rune]
-    nfd: seq[Rune]
-    nfc: seq[Rune]
-    nfkc: seq[Rune]
-    nfkd: seq[Rune]
+    source: string
+    nfd: string
+    nfc: string
+    nfkc: string
+    nfkd: string
+
+proc parseCps(s: string): string =
+  ## Parse space separated hex code points
+  result = ""
+  for c in s.split(' '):
+    result.add(Rune(parseHexInt(c)))
 
 proc parse(): seq[testRecord] =
   result = @[]
@@ -19,32 +25,13 @@ proc parse(): seq[testRecord] =
       continue
     if line.startsWith('@'):
       continue
-    let
-      parts = line.split(';', 5)
-      source = parts[0]
-      nfc = parts[1]
-      nfd = parts[2]
-      nfkc = parts[3]
-      nfkd = parts[4]
-
-    var record: testRecord = (
-      source: @[],
-      nfd: @[],
-      nfc: @[],
-      nfkc: @[],
-      nfkd: @[])
-    for c in source.split(' '):
-      record.source.add(Rune(parseHexInt("0x$#" % c)))
-    for c in nfc.split(' '):
-      record.nfc.add(Rune(parseHexInt("0x$#" % c)))
-    for c in nfd.split(' '):
-      record.nfd.add(Rune(parseHexInt("0x$#" % c)))
-    for c in nfkc.split(' '):
-      record.nfkc.add(Rune(parseHexInt("0x$#" % c)))
-    for c in nfkd.split(' '):
-      record.nfkd.add(Rune(parseHexInt("0x$#" % c)))
-
-    result.add(record)
+    let parts = line.split(';', 5)
+    result.add((
+      source: parseCps(parts[0]),
+      nfd: parseCps(parts[2]),
+      nfc: parseCps(parts[1]),
+      nfkc: parseCps(parts[3]),
+      nfkd: parseCps(parts[4])))
 
 proc parsePart1(): seq[int] =
   result = @[]
@@ -72,15 +59,10 @@ let
   testExcludeData = parsePart1()
   maxCP = 0x10FFFF
 
-proc toUTF8(s: seq[Rune]): string =
-  result = ""
-  for r in s:
-    result.add(r.toUTF8)
-
 test "Sanity check":
   check testData.len > 1000
   check testExcludeData.len > 0
-  check toUTF8(@['a'.ord.Rune, 'b'.ord.Rune]) == "ab"
+  check parseCps("0061 00E9") == "a\u00E9"
 
 test "Test NFD":
   ##    NFD
@@ -96,26 +78,10 @@ test "Test NFD":
     inc i
   echo "tested $# records" % $i
 
-test "Test NFD strings":
-  var i = 0
-  for record in testData:
-    check record.nfd.toUTF8 == toNFD(record.source.toUTF8)
-    check record.nfd.toUTF8 == toNFD(record.nfc.toUTF8)
-    check record.nfd.toUTF8 == toNFD(record.nfd.toUTF8)
-    check record.nfkd.toUTF8 == toNFD(record.nfkc.toUTF8)
-    check record.nfkd.toUTF8 == toNFD(record.nfkd.toUTF8)
-    inc i
-  echo "tested $# records" % $i
-
-test "Test some NFD for runes":
-  check @[Rune(0x0044), Rune(0x0307)] == toNFD(@[Rune(0x1E0A)])
-  check @[Rune(0)] == toNFD(@[Rune(0)])
-  let empty: seq[Rune] = @[]
-  check empty == toNFD(empty)
-
-test "Test some NFD for string":
-  check @[Rune(0x0044), Rune(0x0307)].`$` == toNFD(@[Rune(0x1E0A)].`$`)
-  check "" == toNFD("")
+test "Test some NFD":
+  check toNFD("\u1E0A") == "\u0044\u0307"
+  check toNFD("\0") == "\0"
+  check toNFD("") == ""
 
 test "Test NFC":
   ##    NFC
@@ -129,25 +95,10 @@ test "Test NFC":
     inc i
   echo "tested $# records" % $i
 
-test "Test NFC strings":
-  var i = 0
-  for record in testData:
-    check record.nfc.toUTF8 == toNFC(record.source.toUTF8)
-    check record.nfc.toUTF8 == toNFC(record.nfc.toUTF8)
-    check record.nfc.toUTF8 == toNFC(record.nfd.toUTF8)
-    inc i
-  echo "tested $# records" % $i
-
-test "Test some NFC for runes":
-  check @[Rune(0x1E0C), Rune(0x0307)] == toNFC(@[Rune(0x1E0A), Rune(0x0323)])
-  check @[Rune(0)] == toNFC(@[Rune(0)])
-  let empty: seq[Rune] = @[]
-  check empty == toNFC(empty)
-
-test "Test some NFD for string":
-  check(@[Rune(0x1E0C), Rune(0x0307)].`$` == toNFC(
-    @[Rune(0x1E0A), Rune(0x0323)].`$`))
-  check "" == toNFD("")
+test "Test some NFC":
+  check toNFC("\u1E0A\u0323") == "\u1E0C\u0307"
+  check toNFC("\0") == "\0"
+  check toNFC("") == ""
 
 test "Test NFC with a blocked starter":
   # U+0334 does not combine with "a", so nothing after the next starter can
@@ -173,17 +124,6 @@ test "Test NFKD":
     inc i
   echo "tested $# records" % $i
 
-test "Test NFKD strings":
-  var i = 0
-  for record in testData:
-    check record.nfkd.toUTF8 == toNFKD(record.source.toUTF8)
-    check record.nfkd.toUTF8 == toNFKD(record.nfc.toUTF8)
-    check record.nfkd.toUTF8 == toNFKD(record.nfd.toUTF8)
-    check record.nfkd.toUTF8 == toNFKD(record.nfkc.toUTF8)
-    check record.nfkd.toUTF8 == toNFKD(record.nfkd.toUTF8)
-    inc i
-  echo "tested $# records" % $i
-
 test "Test NFKC":
   ##    NFKC
   ##      c4 == toNFKC(c1) == toNFKC(c2) == toNFKC(c3) == toNFKC(c4) == toNFKC(c5)
@@ -197,25 +137,16 @@ test "Test NFKC":
     inc i
   echo "tested $# records" % $i
 
-test "Test NFKC strings":
-  var i = 0
-  for record in testData:
-    check record.nfkc.toUTF8 == toNFKC(record.source.toUTF8)
-    check record.nfkc.toUTF8 == toNFKC(record.nfc.toUTF8)
-    check record.nfkc.toUTF8 == toNFKC(record.nfd.toUTF8)
-    check record.nfkc.toUTF8 == toNFKC(record.nfkc.toUTF8)
-    check record.nfkc.toUTF8 == toNFKC(record.nfkd.toUTF8)
-    inc i
-  echo "tested $# records" % $i
-
 test "Test missing CPs":
   ##      X == toNFC(X) == toNFD(X) == toNFKC(X) == toNFKD(X)
-  var cps = newSeq[Rune](1)
   var j = 0
   for i in 0 .. maxCP:
     if testExcludeData.binarySearch(i) != -1:
       continue
-    cps[0] = Rune(i)
+    # Surrogates are not valid UTF-8
+    if i in 0xD800 .. 0xDFFF:
+      continue
+    let cps = Rune(i).toUTF8
     check cps == toNFC(cps)
     check cps == toNFD(cps)
     check cps == toNFKC(cps)
@@ -224,48 +155,32 @@ test "Test missing CPs":
   echo "tested $# chars" % $j
 
 test "Test it adds a grapheme joiner":
-  var text = @[Rune(0x0041)]
-  for i in 0 .. 40:
-    text.add(Rune(0x0300))
-  var i = 0
-  for cp in toNFC(text):
-    if cp == Rune(0x034F):
-      inc i
-  check i == 1  # Make sure it's just 1
+  let text = "a" & repeat("\u0300", 41)
+  # Make sure it's just 1
+  check toNFC(text).count("\u034F") == 1
 
 test "Test expansion factor":
   # from http://unicode.org/faq/normalization.html
-  check(
-    len(toNfc(0x1D160.Rune.toUTF8)) ==
-    len(0x1D160.Rune.toUTF8) * 3)
-  check(len(toNfc(@[0xFB2C.Rune])) == 3)
-  check(
-    len(toNfd(0x0390.Rune.toUTF8)) ==
-    len(0x0390.Rune.toUTF8) * 3)
-  check(len(toNfd(@[0x1F82.Rune])) == 4)
-  check(
-    len(toNfkc(0xFDFA.Rune.toUTF8)) ==
-    len(0xFDFA.Rune.toUTF8) * 11)
-  check(len(toNfkc(@[0xFDFA.Rune])) == 18)
-  check(
-    len(toNfkd(0xFDFA.Rune.toUTF8)) ==
-    len(0xFDFA.Rune.toUTF8) * 11)
-  check(len(toNfkd(@[0xFDFA.Rune])) == 18)
+  check len(toNfc("\u{1D160}")) == len("\u{1D160}") * 3
+  check runeLen(toNfc("\uFB2C")) == 3
+  check len(toNfd("\u0390")) == len("\u0390") * 3
+  check runeLen(toNfd("\u1F82")) == 4
+  check len(toNfkc("\uFDFA")) == len("\uFDFA") * 11
+  check runeLen(toNfkc("\uFDFA")) == 18
+  check len(toNfkd("\uFDFA")) == len("\uFDFA") * 11
+  check runeLen(toNfkd("\uFDFA")) == 18
 
 test "Test it does not add a grapheme joiner":
-  var text = @[Rune(0x0041)]
-  for i in 0 .. 40:
-    text.add(Rune(0x0041))
-  check(Rune(0x034F) notin toNFC(text))
+  check "\u034F" notin toNFC(repeat("a", 42))
 
 test "Test is NFC":
-  check(not isNFC(@[Rune(0x1E0A), Rune(0x0323)]))
-  check(not isNFC(toNFC(@[Rune(0x1E0C), Rune(0x0307)])))  # Maybe
+  check(not isNFC("\u1E0A\u0323"))
+  check(not isNFC(toNFC("\u1E0C\u0307")))  # Maybe
   check isNFC("abc")
 
 test "Test is NFD":
-  check(not isNFD(@[Rune(0x1E0A)]))
-  check isNFD(toNFD(@[Rune(0x1E0A)]))
+  check(not isNFD("\u1E0A"))
+  check isNFD(toNFD("\u1E0A"))
   check isNFD("abc")
 
 test "Test isNF checks the char after a private use plane char":
@@ -296,11 +211,11 @@ test "Test idempotency":
 test "Test cmpNFD":
   var i = 0
   for record in testData:
-    check cmpNFD(record.nfd.toUTF8, record.source.toUTF8)
-    check cmpNFD(record.nfd.toUTF8, record.nfc.toUTF8)
-    check cmpNFD(record.nfd.toUTF8, record.nfd.toUTF8)
-    check cmpNFD(record.nfkd.toUTF8, record.nfkc.toUTF8)
-    check cmpNFD(record.nfkd.toUTF8, record.nfkd.toUTF8)
+    check cmpNFD(record.nfd, record.source)
+    check cmpNFD(record.nfd, record.nfc)
+    check cmpNFD(record.nfd, record.nfd)
+    check cmpNFD(record.nfkd, record.nfkc)
+    check cmpNFD(record.nfkd, record.nfkd)
     inc i
   echo "tested $# records" % $i
 

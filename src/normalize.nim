@@ -363,13 +363,7 @@ iterator runesN(s: string): (bool, Rune) {.inline.} =
     fastRuneAt(s, n, r, true)
     yield (n == len(s), r)
 
-iterator runesN(s: seq[Rune]): (bool, Rune) {.inline.} =
-  for i, r in s:
-    yield (i == s.high, r)
-
-iterator toNF(
-    s: (seq[Rune] | string),
-    nfType: static[NfType]): Rune {.inline.} =
+iterator toNF(s: string, nfType: static[NfType]): Rune {.inline.} =
   ## Buffered unicode normalization
   var
     buff, cccs, dcps: Buffer
@@ -410,17 +404,7 @@ iterator toNFD*(s: string): Rune {.inline.} =
   for r in toNF(s, nftNfd):
     yield r
 
-iterator toNFD*(s: seq[Rune]): Rune {.inline, deprecated: "Use toNFD(string)".} =
-  ## Iterates over each normalized unicode character
-  for r in toNF(s, nftNfd):
-    yield r
-
 iterator toNFC*(s: string): Rune {.inline.} =
-  ## Iterates over each normalized unicode character
-  for r in toNF(s, nftNfc):
-    yield r
-
-iterator toNFC*(s: seq[Rune]): Rune {.inline, deprecated: "Use toNFC(string)".} =
   ## Iterates over each normalized unicode character
   for r in toNF(s, nftNfc):
     yield r
@@ -430,37 +414,10 @@ iterator toNFKD*(s: string): Rune {.inline.} =
   for r in toNF(s, nftNfkd):
     yield r
 
-iterator toNFKD*(s: seq[Rune]): Rune {.inline, deprecated: "Use toNFKD(string)".} =
-  ## Iterates over each normalized unicode character
-  for r in toNF(s, nftNfkd):
-    yield r
-
 iterator toNFKC*(s: string): Rune {.inline.} =
   ## Iterates over each normalized unicode character
   for r in toNF(s, nftNfkc):
     yield r
-
-iterator toNFKC*(s: seq[Rune]): Rune {.inline, deprecated: "Use toNFKC(string)".} =
-  ## Iterates over each normalized unicode character
-  for r in toNF(s, nftNfkc):
-    yield r
-
-proc toNF(s: seq[Rune], nfType: static[NfType]): seq[Rune] =
-  # the grow factor used to be
-  # passed by every Nf. But
-  # now we just grow it when needed.
-  # Nf's grow factors
-  # are 3x (NFC), 4x (NFD)
-  # and 18x (NFKC/NFKD), so growing
-  # by 2x seems best
-  result = newSeq[Rune](len(s))
-  var i = 0
-  for r in toNF(s, nfType):
-    if i > result.high:
-      result.setLen(result.len*2)
-    result[i] = r
-    inc i
-  result.setLen(i)
 
 proc toNF(s: string, nfType: static[NfType]): string =
   result = newString(len(s))
@@ -477,19 +434,7 @@ proc toNFD*(s: string): string =
   ## the size of the input
   toNF(s, nftNfd)
 
-proc toNFD*(s: seq[Rune]): seq[Rune] {.deprecated: "Use toNFD(string)".} =
-  ## Return the normalized input.
-  ## Result may take 4 times
-  ## the size of the input
-  toNF(s, nftNfd)
-
 proc toNFC*(s: string): string =
-  ## Return the normalized input.
-  ## Result may take 3 times
-  ## the size of the input
-  toNF(s, nftNfc)
-
-proc toNFC*(s: seq[Rune]): seq[Rune] {.deprecated: "Use toNFC(string)".} =
   ## Return the normalized input.
   ## Result may take 3 times
   ## the size of the input
@@ -501,51 +446,34 @@ proc toNFKD*(s: string): string =
   ## the size of the input
   toNF(s, nftNfkd)
 
-proc toNFKD*(s: seq[Rune]): seq[Rune] {.deprecated: "Use toNFKD(string)".} =
-  ## Return the normalized input.
-  ## Result may take 18 times
-  ## the size of the input
-  toNF(s, nftNfkd)
-
 proc toNFKC*(s: string): string =
   ## Return the normalized input.
   ## Result may take 11 times
   ## the size of the input
   toNF(s, nftNfkc)
 
-proc toNFKC*(s: seq[Rune]): seq[Rune] {.deprecated: "Use toNFKC(string)".} =
-  ## Return the normalized input.
-  ## Result may take 18 times
-  ## the size of the input
-  toNF(s, nftNfkc)
-
 proc toNFUnbuffered(
-    cps: seq[Rune],
-    nfType: static[NfType]): seq[Rune] {.used.} =
+    s: string,
+    nfType: static[NfType]): string {.used.} =
   ## This exists for testing purposes
   let isComposable = nfType in [nftNfc, nftNfkc]
   var
-    cpsB = newSeqOfCap[int32](result.len)
-    cccs = newSeqOfCap[int32](result.len)
+    cps = newSeqOfCap[int32](s.len)
+    cccs = newSeqOfCap[int32](s.len)
     dcps: Buffer
-  for rune in cps:
-    decompose(dcps, rune, nfType)
+  for r in runes(s):
+    decompose(dcps, r, nfType)
     for dcp in dcps:
-      cpsB.add(dcp)
+      cps.add(dcp)
       cccs.add(combining(dcp).int32)
-  cpsB.canonicSort(cccs)
+  cps.canonicSort(cccs)
   if isComposable:
-    cpsB.canonicalComposition()
-  result = newSeq[Rune](cpsB.len)
-  for i, cp in cpsB:
-    result[i] = Rune(cp)
+    cps.canonicalComposition()
+  result = newStringOfCap(s.len)
+  for cp in cps:
+    result.add(Rune(cp))
 
-iterator runes(s: seq[Rune]): Rune {.inline.} =
-  # no-op
-  for r in s:
-    yield r
-
-proc isNF(cps: (seq[Rune] | string), nfType: NfType): QcStatus =
+proc isNF(cps: string, nfType: NfType): QcStatus =
   ## This may return a Maybe
   ## result, even if the string
   ## is perfectly normalized.
@@ -573,19 +501,7 @@ proc isNFC*(s: string): bool {.inline.} =
   ## the result is always ``false`` (even if it's normalized)
   isNF(s, nftNfc) == qcsYes
 
-proc isNFC*(s: seq[Rune]): bool {.inline, deprecated: "Use isNFC(string)".} =
-  ## Return whether the unicode characters
-  ## are normalized or not. For some inputs
-  ## the result is always ``false`` (even if it's normalized)
-  isNF(s, nftNfc) == qcsYes
-
 proc isNFD*(s: string): bool {.inline.} =
-  ## Return whether the unicode characters
-  ## are normalized or not. For some inputs
-  ## the result is always ``false`` (even if it's normalized)
-  isNF(s, nftNfd) == qcsYes
-
-proc isNFD*(s: seq[Rune]): bool {.inline, deprecated: "Use isNFD(string)".} =
   ## Return whether the unicode characters
   ## are normalized or not. For some inputs
   ## the result is always ``false`` (even if it's normalized)
@@ -597,19 +513,7 @@ proc isNFKC*(s: string): bool {.inline.} =
   ## the result is always ``false`` (even if it's normalized)
   isNF(s, nftNfkc) == qcsYes
 
-proc isNFKC*(s: seq[Rune]): bool {.inline, deprecated: "Use isNFKC(string)".} =
-  ## Return whether the unicode characters
-  ## are normalized or not. For some inputs
-  ## the result is always ``false`` (even if it's normalized)
-  isNF(s, nftNfkc) == qcsYes
-
 proc isNFKD*(s: string): bool {.inline.} =
-  ## Return whether the unicode characters
-  ## are normalized or not. For some inputs
-  ## the result is always ``false`` (even if it's normalized)
-  isNF(s, nftNfkd) == qcsYes
-
-proc isNFKD*(s: seq[Rune]): bool {.inline, deprecated: "Use isNFKD(string)".} =
   ## Return whether the unicode characters
   ## are normalized or not. For some inputs
   ## the result is always ``false`` (even if it's normalized)
@@ -690,12 +594,9 @@ proc cmpNfd*(a, b: openArray[char]): bool =
 when isMainModule:
   block:
     echo "Test random text"
-    var
-      text = newSeq[Rune]()
-      text2 = ""
+    var text = ""
     for line in lines("./tests/TestNormRandomText.txt"):
-      text.add(line.toRunes)
-      text2.add(line)
+      text.add(line)
     doAssert toNFUnbuffered(text, nftNfd) == toNFD(text)
     doAssert toNFUnbuffered(text, nftNfc) == toNFC(text)
     doAssert toNFUnbuffered(text, nftNfkc) == toNFKC(text)
@@ -705,17 +606,13 @@ when isMainModule:
     doAssert isNFC(toNFC(text))
     doAssert isNFKC(toNFKC(text))
     doAssert isNFKD(toNFKD(text))
-    doAssert isNFD(toNFD(text2))
-    doAssert isNFC(toNFC(text2))
-    doAssert isNFKC(toNFKC(text2))
-    doAssert isNFKD(toNFKD(text2))
 
-    doAssert cmpNfd(toNfd(text2), toNfd(text2))
-    doAssert cmpNfd(toNfc(text2), toNfc(text2))
-    doAssert cmpNfd(toNfc(text2), toNfd(text2))
-    doAssert cmpNfd(text2, toNfd(text2))
-    doAssert cmpNfd(text2, toNfc(text2))
-    echo "Tested: " & $text.len & " chars"
+    doAssert cmpNfd(toNfd(text), toNfd(text))
+    doAssert cmpNfd(toNfc(text), toNfc(text))
+    doAssert cmpNfd(toNfc(text), toNfd(text))
+    doAssert cmpNfd(text, toNfd(text))
+    doAssert cmpNfd(text, toNfc(text))
+    echo "Tested: " & $text.runeLen & " chars"
 
   echo "Test Buffer"
   block:
@@ -779,21 +676,10 @@ when isMainModule:
   block:
     echo "Test runesN"
     var i = 0
-    for done, r in runesN(@[Rune(97)]):
+    for done, r in runesN("a"):
       doAssert done
       inc i
     doAssert i == 1
-    for done, r in runesN(@[Rune(97), Rune(98)]):
-      doAssert r in [Rune(97), Rune(98)]
-      if r == Rune(97):
-        doAssert(not done)
-      if r == Rune(98):
-        doAssert(done)
-    var j = 0
-    for done, r in runesN("a"):
-      doAssert done
-      inc j
-    doAssert j == 1
     for done, r in runesN("ab"):
       doAssert r in [Rune(97), Rune(98)]
       if r == Rune(97):
@@ -810,20 +696,20 @@ when isMainModule:
     # only occur with malformed text
     var buff: Buffer
     doAssert buff.data.len > 0
-    var text = newSeq[Rune]()
+    var text = ""
     for i in 0 .. buff.data.len:
-      text.add(Rune(0x0300))
+      text.add("\u0300")
     var i = 0
     for _ in toNFC(text):
       inc i
-    doAssert i == text.len + 1  # + joiner char
+    doAssert i == text.runeLen + 1  # + joiner char
   block:
     echo "Test idempotency"
     var buff: Buffer
     doAssert buff.data.len > 0
-    var text = newSeq[Rune]()
+    var text = ""
     for i in 0 .. buff.data.len:
-      text.add(Rune(0x0300))
+      text.add("\u0300")
     doAssert(toNFC(text) == toNFC(toNFC(text)))
     doAssert(toNFKC(text) == toNFKC(toNFKC(text)))
     doAssert(toNFD(text) == toNFD(toNFD(text)))
