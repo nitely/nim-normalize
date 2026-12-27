@@ -420,6 +420,13 @@ iterator toNFKC*(s: string): Rune {.inline.} =
     yield r
 
 proc toNF(s: string, nfType: static[NfType]): string =
+  # the grow factor used to be
+  # passed by every Nf. But
+  # now we just grow it when needed.
+  # Nf's grow factors
+  # are 3x (NFC/NFD)
+  # and 11x (NFKC/NFKD), so growing
+  # by 2x seems best
   result = newString(len(s))
   var i = 0
   for r in toNF(s, nfType):
