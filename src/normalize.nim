@@ -18,6 +18,8 @@
 ##
 ## This library API assumes well-formed UTF-8 input.
 
+{.push raises: [], gcsafe.}
+
 import std/unicode except fastRuneAt
 
 import unicodedb/compositions
