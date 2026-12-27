@@ -242,3 +242,27 @@ when (NimMajor, NimMinor, NimPatch) >= (0, 19, 0):
     check cmpNfd("abc".toOpenArray(0, 2), "abc".toOpenArray(0, 2))
     check cmpNfd("abcd".toOpenArray(0, 2), "abcz".toOpenArray(0, 2))
     check(not cmpNfd("abcd".toOpenArray(0, 3), "abcz".toOpenArray(0, 3)))
+
+when not defined(release) and compileOption("assertions"):
+  test "Test malformed UTF-8 assertion":
+    # invalid byte, lone continuation, bad continuation, truncated
+    for s in ["\xFF", "a\x80", "\xC3a", "a\xC3", "\xE2\x82", "\xF0\x9F\x98"]:
+      expect AssertionDefect:
+        discard toNFD(s)
+      expect AssertionDefect:
+        discard toNFC(s)
+      expect AssertionDefect:
+        discard toNFKD(s)
+      expect AssertionDefect:
+        discard toNFKC(s)
+
+  test "Test malformed UTF-8 assertion for iterators":
+    for s in ["\xFF", "a\x80", "\xC3a", "a\xC3", "\xE2\x82", "\xF0\x9F\x98"]:
+      expect AssertionDefect:
+        for _ in toNFD(s): discard
+      expect AssertionDefect:
+        for _ in toNFC(s): discard
+      expect AssertionDefect:
+        for _ in toNFKD(s): discard
+      expect AssertionDefect:
+        for _ in toNFKC(s): discard

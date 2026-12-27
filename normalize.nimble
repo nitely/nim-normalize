@@ -16,6 +16,8 @@ requires "unicodedb >= 0.7"
 task test, "Test":
   exec "nim c -r src/normalize"
   exec "nim c -r tests/tests"
+  exec "nim c -r -d:release src/normalize"
+  exec "nim c -r -d:release tests/tests"
   when (NimMajor, NimMinor) >= (2, 0):
     exec "nim c --mm:refc -r src/normalize"
     exec "nim c --mm:refc -r tests/tests"
