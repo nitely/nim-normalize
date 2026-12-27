@@ -266,3 +266,14 @@ when not defined(release) and compileOption("assertions"):
         for _ in toNFKD(s): discard
       expect AssertionDefect:
         for _ in toNFKC(s): discard
+
+  test "Test malformed UTF-8 assertion for isNF":
+    for s in ["\xFF", "a\x80", "\xC3a", "a\xC3", "\xE2\x82", "\xF0\x9F\x98"]:
+      expect AssertionDefect:
+        discard isNFD(s)
+      expect AssertionDefect:
+        discard isNFC(s)
+      expect AssertionDefect:
+        discard isNFKD(s)
+      expect AssertionDefect:
+        discard isNFKC(s)

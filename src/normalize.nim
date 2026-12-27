@@ -434,7 +434,6 @@ proc toNF(s: string, nfType: static[NfType]): string =
   # are 3x (NFC/NFD)
   # and 11x (NFKC/NFKD), so growing
   # by 2x seems best
-  checkUtf8(s)
   result = newString(len(s))
   var i = 0
   for r in toNF(s, nfType):
@@ -493,6 +492,7 @@ proc isNF(cps: string, nfType: NfType): QcStatus =
   ## result, even if the string
   ## is perfectly normalized.
   ## Result ain't always Yes or No
+  checkUtf8(cps)
   result = qcsYes
   var lastCanonicalClass = 0
   for r in runes(cps):
