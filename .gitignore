@@ -2,3 +2,5 @@ nimcache/
 tests/tests
 src/normalize
 config.nims
+docs/*
+!docs/index.html
