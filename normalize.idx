@@ -1,0 +1,13 @@
+toNFD	normalize.html#toNFD.i,string	normalize: toNFD(s: string): Rune	
+toNFC	normalize.html#toNFC.i,string	normalize: toNFC(s: string): Rune	
+toNFKD	normalize.html#toNFKD.i,string	normalize: toNFKD(s: string): Rune	
+toNFKC	normalize.html#toNFKC.i,string	normalize: toNFKC(s: string): Rune	
+toNFD	normalize.html#toNFD,string	normalize: toNFD(s: string): string	
+toNFC	normalize.html#toNFC,string	normalize: toNFC(s: string): string	
+toNFKD	normalize.html#toNFKD,string	normalize: toNFKD(s: string): string	
+toNFKC	normalize.html#toNFKC,string	normalize: toNFKC(s: string): string	
+isNFC	normalize.html#isNFC,string	normalize: isNFC(s: string): bool	
+isNFD	normalize.html#isNFD,string	normalize: isNFD(s: string): bool	
+isNFKC	normalize.html#isNFKC,string	normalize: isNFKC(s: string): bool	
+isNFKD	normalize.html#isNFKD,string	normalize: isNFKD(s: string): bool	
+cmpNfd	normalize.html#cmpNfd,openArray[char],openArray[char]	normalize: cmpNfd(a, b: openArray[char]): bool	
